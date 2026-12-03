@@ -1,0 +1,20 @@
+IMPORTANTE: además de instalar los archivos, agrega el bloqueo al endpoint que acepta una propuesta.
+Abre cliente/aceptar-propuesta.php. Inmediatamente después de validar la sesión/rol y antes de actualizar solicitudes, añade:
+
+// Bloqueo de seguridad: un trabajador solo puede aceptar trabajos si el admin aprobó su identidad.
+require_once dirname(__DIR__) . '/includes/verificacion-funciones.php';
+$stmt = $pdo->prepare("SELECT trabajador_id FROM solicitudes WHERE id = ? AND publicacion_id IN (SELECT id FROM publicaciones WHERE cliente_id = ?)");
+$stmt->execute([$solicitudId, (int)$_SESSION['usuario']['id']]);
+$propuesta = $stmt->fetch();
+
+NOTA: el endpoint existente de aceptar-propuesta.php lo ejecuta el CLIENTE para aceptar la propuesta de un trabajador, así que el bloqueo correcto se aplica al TRABAJADOR cuando intenta tomar/aceptar un trabajo, en el endpoint trabajador correspondiente. En ese endpoint, después de obtener el ID del trabajador de la sesión y antes de cambiar el estado de la solicitud/publicación, agrega:
+
+require_once dirname(__DIR__) . '/includes/verificacion-funciones.php';
+if (!ofigoEsTrabajadorAprobado($pdo, (int)$_SESSION['usuario']['id'])) {
+    http_response_code(403);
+    exit('No puedes aceptar trabajos hasta que el administrador apruebe tu identidad. Sube tu foto de rostro y ambos lados de tu INE desde Mi perfil.');
+}
+
+También debes poner una comprobación equivalente en CADA endpoint PHP que permita a un trabajador aceptar o tomar un trabajo. Ocultar un botón no es suficiente.
+
+Como la estructura exacta de tu endpoint trabajador puede variar, no reemplaces todo el archivo a ciegas: integra este bloque en el endpoint real que cambia la solicitud a aceptada. Si me compartes ese archivo, puedo devolvértelo completo y ya integrado.
